@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101016">
+<meta name="description" content="El Chanta: el juego del impostor a la chilena. Un teléfono, de 3 a 12 jugadores.">
+<style>[hidden]{display:none!important}</style>
+<title>El Chanta</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=Bowlby+One&display=swap">
+<style>
+/* Layout: una sola columna de ancho celular; cada pantalla es un letrero de micro
+   pintado a mano sobre tablero negro, con el recorrido (las etapas del juego) arriba. */
+:root{
+  color-scheme: dark;
+  --noche:#101016;        /* fondo: la noche detrás del parabrisas */
+  --tablero:#07070b;      /* el tablero negro del letrero */
+  --placa:#1b1b24;        /* superficies */
+  --borde:#383845;
+  --tiza:#f5f2e6;         /* pintura blanca, texto */
+  --apagado:#a8a6b4;      /* texto secundario */
+  --tinta:#15120a;        /* texto sobre amarillo */
+  --amarillo:#ffd21f;
+  --amarillo-sombra:#b08c00;
+  --fucsia:#ff4d94;
+  --verde:#40dc86;
+  --celeste:#3cc6ff;
+  --rojo:#ff5a45;
+  --f-marca:'Bowlby One','Arial Black',Impact,sans-serif;
+  --f-rotulo:'Barlow Condensed','Arial Narrow',Arial,sans-serif;
+  --f-texto:'Barlow','Helvetica Neue',Arial,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--noche);color:var(--tiza);
+  font:500 1.0625rem/1.5 var(--f-texto);
+  padding-block:1.25rem 3.5rem;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.app{max-width:32rem;margin-inline:auto;display:flex;flex-direction:column;gap:1.5rem}
+h1,h2,h3,p,ul,ol,fieldset,legend{margin:0;padding:0}
+fieldset{border:0;min-width:0}
+ul,ol{list-style:none}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--celeste);outline-offset:3px}
+
+/* ---------- Letrero de recorrido ---------- */
+.letrero{
+  display:flex;align-items:stretch;gap:.8rem;
+  background:var(--tablero);border:2px solid var(--tiza);border-radius:.6rem;
+  padding:.6rem .8rem;
+}
+.letrero__num{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;
+  padding-right:.8rem;border-right:2px dashed var(--borde);
+  font:700 .75rem/1 var(--f-rotulo);letter-spacing:.12em;text-transform:uppercase;color:var(--apagado);
+}
+.letrero__num b{font:400 1.85rem/1 var(--f-marca);color:var(--amarillo);letter-spacing:0}
+.letrero__paradas{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .8rem;min-width:0;
+  font:700 .95rem/1.25 var(--f-rotulo);letter-spacing:.07em;text-transform:uppercase;
+}
+.letrero__paradas li{color:var(--apagado)}
+.letrero__paradas li.hecha{color:var(--tiza)}
+.letrero__paradas li.aqui{color:var(--c,var(--amarillo))}
+.letrero__paradas li.aqui::before{content:"▸ "}
+
+/* ---------- Marca ---------- */
+.portada{display:flex;flex-direction:column;gap:.6rem}
+.marca{
+  font:400 clamp(3.4rem,19vw,6.2rem)/.86 var(--f-marca);text-transform:uppercase;
+  color:var(--amarillo);text-shadow:.05em .05em 0 var(--fucsia);letter-spacing:-.01em;
+}
+.marca small{display:block;font-size:.42em;line-height:1;color:var(--celeste);text-shadow:.06em .06em 0 var(--tablero);margin-bottom:.12em}
+.bajada{font-size:1.125rem;max-width:28rem;color:var(--tiza)}
+.bajada b{color:var(--verde);font-weight:700}
+
+/* ---------- Tipos y bloques ---------- */
+.rotulo{font:700 .875rem/1.2 var(--f-rotulo);letter-spacing:.12em;text-transform:uppercase;color:var(--apagado)}
+.titulo{font:400 1.875rem/1.05 var(--f-marca);text-transform:uppercase;text-wrap:balance}
+.nota{font-size:.9375rem;color:var(--apagado)}
+.nota b{color:var(--tiza)}
+.bloque{display:flex;flex-direction:column;gap:.7rem}
+.placa{background:var(--placa);border:1px solid var(--borde);border-radius:.8rem;padding:1rem;display:flex;flex-direction:column;gap:.8rem}
+.fila{display:flex;gap:.6rem;align-items:stretch}
+.fila > .campo{flex:1;min-width:0}
+.c-amarillo{color:var(--amarillo)}.c-fucsia{color:var(--fucsia)}.c-verde{color:var(--verde)}.c-celeste{color:var(--celeste)}.c-rojo{color:var(--rojo)}
+
+/* ---------- Controles ---------- */
+.campo{
+  width:100%;background:var(--tablero);border:2px solid var(--borde);border-radius:.6rem;
+  padding:.75rem .85rem;font-size:1.0625rem;font-weight:600;
+}
+.campo::placeholder{color:var(--apagado);font-weight:500}
+.campo:focus{border-color:var(--celeste);outline:none}
+textarea.campo{resize:vertical;min-height:5.5rem;line-height:1.35}
+.btn{
+  appearance:none;border:2px solid var(--borde);background:var(--placa);border-radius:.7rem;
+  padding:.8rem 1rem;font:700 1.0625rem/1.15 var(--f-rotulo);letter-spacing:.07em;text-transform:uppercase;
+  cursor:pointer;text-align:center;transition:transform .08s ease,box-shadow .08s ease;
+}
+.btn:active{transform:translateY(2px)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn--grande{
+  width:100%;padding:1.05rem 1rem;border:0;background:var(--amarillo);color:var(--tinta);
+  font:400 1.3rem/1.1 var(--f-marca);letter-spacing:.01em;box-shadow:0 5px 0 var(--amarillo-sombra);
+}
+.btn--grande:active{transform:translateY(4px);box-shadow:0 1px 0 var(--amarillo-sombra)}
+.btn--grande[disabled]{box-shadow:none}
+.btn--ancho{width:100%}
+.btn--texto{border:0;background:none;padding:.4rem .2rem;color:var(--celeste);text-decoration:underline;text-underline-offset:.2em}
+
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{
+  appearance:none;border:2px solid var(--borde);background:transparent;border-radius:99rem;
+  padding:.45rem .85rem;font:600 .9375rem/1.2 var(--f-texto);cursor:pointer;color:var(--apagado);
+}
+.chip[aria-pressed="true"]{border-color:var(--verde);color:var(--verde);background:var(--tablero)}
+.chip[aria-pressed="true"]::before{content:"✓ "}
+.chip[disabled]{opacity:.4;cursor:not-allowed}
+
+.modos{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.modo{
+  appearance:none;text-align:left;cursor:pointer;background:var(--placa);
+  border:2px solid var(--borde);border-radius:.8rem;padding:.85rem;display:flex;flex-direction:column;gap:.35rem;
+}
+.modo b{font:400 1.05rem/1.1 var(--f-marca);text-transform:uppercase;color:var(--apagado)}
+.modo span{font-size:.875rem;line-height:1.35;color:var(--apagado)}
+.modo[aria-pressed="true"]{border-color:var(--fucsia);background:var(--tablero)}
+.modo[aria-pressed="true"] b{color:var(--fucsia)}
+.modo[aria-pressed="true"] span{color:var(--tiza)}
+@media (max-width:22rem){.modos{grid-template-columns:1fr}}
+
+.ajuste{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .8rem}
+.ajuste > span{font-weight:600}
+.seg{display:flex;border:2px solid var(--borde);border-radius:.6rem;overflow:hidden}
+.seg button{
+  appearance:none;border:0;background:transparent;padding:.45rem .8rem;cursor:pointer;
+  font:700 .95rem/1.2 var(--f-rotulo);letter-spacing:.05em;color:var(--apagado);min-width:2.6rem;
+}
+.seg button + button{border-left:2px solid var(--borde)}
+.seg button[aria-pressed="true"]{background:var(--celeste);color:var(--tinta)}
+.seg button[disabled]{opacity:.35;cursor:not-allowed}
+.seg button:focus-visible{outline-offset:-3px}
+
+/* ---------- Jugadores ---------- */
+.jugadores{display:flex;flex-wrap:wrap;gap:.5rem}
+.jugador{
+  display:flex;align-items:center;gap:.3rem;background:var(--tablero);border:2px solid var(--borde);
+  border-radius:.6rem;padding:.3rem .35rem .3rem .75rem;font-weight:700;max-width:100%;
+}
+.jugador span{overflow-wrap:anywhere}
+.jugador button{
+  appearance:none;border:0;background:none;cursor:pointer;color:var(--apagado);
+  width:2rem;height:2rem;border-radius:.4rem;font-size:1.2rem;line-height:1;flex:none;
+}
+.jugador button:hover{color:var(--rojo)}
+.aviso{color:var(--rojo);font-weight:600;font-size:.9375rem}
+
+details.reglas{border:1px dashed var(--borde);border-radius:.8rem;padding:.2rem 1rem}
+details.reglas summary{cursor:pointer;padding:.7rem 0;font:700 1rem/1.2 var(--f-rotulo);letter-spacing:.08em;text-transform:uppercase;color:var(--celeste)}
+details.reglas ol{list-style:decimal;padding:0 0 .9rem 1.2rem;display:flex;flex-direction:column;gap:.45rem;font-size:.9375rem}
+details.reglas ol b{color:var(--amarillo)}
+
+/* ---------- Pantallas de ronda ---------- */
+.pase{text-align:center;display:flex;flex-direction:column;gap:1rem;align-items:center;padding-block:1.5rem .5rem}
+.nombre-gigante{
+  font:400 clamp(2.6rem,15vw,4.6rem)/.95 var(--f-marca);text-transform:uppercase;color:var(--celeste);
+  text-shadow:.05em .05em 0 var(--tablero);overflow-wrap:anywhere;text-wrap:balance;
+}
+.secreto{
+  background:var(--tablero);border:2px solid var(--amarillo);border-radius:.9rem;padding:1.2rem 1rem;
+  display:flex;flex-direction:column;gap:.5rem;animation:destape .35s ease both;
+}
+.secreto--chanta{border-color:var(--fucsia)}
+.secreto__texto{font:700 1.5rem/1.2 var(--f-texto);text-wrap:balance}
+.secreto__palabra{font:400 clamp(2rem,11vw,3.2rem)/1 var(--f-marca);text-transform:uppercase;color:var(--amarillo);overflow-wrap:anywhere;text-wrap:balance}
+.secreto--chanta .secreto__palabra{color:var(--fucsia)}
+@keyframes destape{from{transform:scale(.94) rotate(-1.5deg);opacity:.7}to{transform:none;opacity:1}}
+
+.respuestas{display:flex;flex-direction:column}
+.respuestas li{display:grid;grid-template-columns:minmax(4.5rem,30%) 1fr;gap:.8rem;padding:.7rem 0;border-top:1px solid var(--borde);align-items:baseline}
+.respuestas li:first-child{border-top:0}
+.respuestas .quien{font:700 .95rem/1.2 var(--f-rotulo);letter-spacing:.07em;text-transform:uppercase;color:var(--celeste);overflow-wrap:anywhere}
+.respuestas .que{font-weight:600;font-size:1.125rem;line-height:1.3;overflow-wrap:anywhere;min-width:0}
+
+.orden{counter-reset:o;display:flex;flex-wrap:wrap;gap:.5rem}
+.orden li{counter-increment:o;background:var(--tablero);border:2px solid var(--borde);border-radius:.6rem;padding:.35rem .7rem;font-weight:700;overflow-wrap:anywhere}
+.orden li::before{content:counter(o) ". ";color:var(--amarillo)}
+
+.reloj{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.reloj output{font:400 2.2rem/1 var(--f-marca);font-variant-numeric:tabular-nums;color:var(--verde)}
+.reloj output.fin{color:var(--rojo)}
+
+.votos{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.6rem}
+.voto{
+  appearance:none;cursor:pointer;background:var(--placa);border:2px solid var(--borde);border-radius:.8rem;
+  padding:.95rem .7rem;font:700 1.125rem/1.15 var(--f-texto);overflow-wrap:anywhere;
+}
+.voto[aria-pressed="true"]{border-color:var(--rojo);background:var(--tablero);color:var(--rojo)}
+.voto[aria-pressed="true"]::after{content:" ☛";}
+
+.veredicto{text-align:center;display:flex;flex-direction:column;gap:.6rem;align-items:center;animation:destape .4s ease both}
+.veredicto .nombre-gigante{color:var(--fucsia)}
+.sello{
+  display:inline-block;font:400 1.3rem/1 var(--f-marca);text-transform:uppercase;padding:.5rem .9rem;border-radius:.5rem;
+  border:3px solid currentColor;transform:rotate(-3deg);
+}
+
+.puntajes{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.puntajes th{text-align:left;font:700 .8125rem/1.2 var(--f-rotulo);letter-spacing:.12em;text-transform:uppercase;color:var(--apagado);padding:0 0 .4rem}
+.puntajes th:last-child,.puntajes td:last-child{text-align:right}
+.puntajes td{padding:.55rem 0;border-top:1px solid var(--borde);font-weight:600;overflow-wrap:anywhere}
+.puntajes td:last-child{font:400 1.25rem/1 var(--f-marca);white-space:nowrap}
+.puntajes .mas{font:700 .875rem/1 var(--f-rotulo);color:var(--verde);margin-right:.5rem;letter-spacing:.05em}
+.puntajes .es-chanta{color:var(--fucsia)}
+.puntajes tr.lider td:first-child::after{content:" ★";color:var(--amarillo)}
+
+@media (prefers-reduced-motion:reduce){
+  .secreto,.veredicto{animation:none}
+  .btn{transition:none}
+}
+</style>
+</head>
+<body>
+<main class="app" id="app"></main>
+
+<script>
+(function () {
+  'use strict';
+  document.documentElement.lang = 'es';
+
+  /* ============ Banco de preguntas (cada par: dos preguntas parecidas) ============ */
+  var PREGUNTAS = {
+    comida: { nombre: 'Comida y carrete', pares: [
+      ['¿Cuántos completos te puedes comer de una sentada?', '¿Cuántas sopaipillas te comes en un día de lluvia?'],
+      ['¿Qué ingrediente no puede faltar en un completo?', '¿Qué ingrediente no puede faltar en una ensalada chilena?'],
+      ['¿Qué trago pides en una fonda?', '¿Qué tomas para pasar la caña?'],
+      ['¿Qué comida chilena le darías a probar a un extranjero?', '¿Qué comida chilena nunca te ha gustado?'],
+      ['¿Qué llevas a un asado cuando te toca poner algo?', '¿Qué es lo primero que se acaba en un asado?'],
+      ['¿Qué le echas al pan en la once?', '¿Qué comes cuando llegas con hambre a las 3 de la mañana?'],
+      ['¿Cuánta plata gastas en un carrete normal?', '¿Cuánta plata gastas en un almuerzo en el centro?'],
+      ['¿Cuál es el mejor sabor de helado?', '¿Cuál es el peor sabor de helado?'],
+      ['¿Qué pides siempre en una picada?', '¿Qué plato te queda mejor que a nadie?'],
+      ['¿Hasta qué hora dura un buen carrete?', '¿A qué hora te levantas un domingo?'],
+      ['¿Cuál es la mejor empanada?', '¿Qué empanada no debería existir?'],
+      ['¿Cuántas piscolas son tu límite?', '¿Cuántas tazas de té o café tomas al día?'],
+      ['¿Qué comes en la playa?', '¿Qué compras en el carrito afuera del estadio?']
+    ]},
+    diario: { nombre: 'Vida diaria', pares: [
+      ['¿Cuántos minutos te demoras en llegar al trabajo o a clases?', '¿Cuántos minutos te puedes quedar en la ducha?'],
+      ['¿Cuánto es lo máximo que has esperado una micro?', '¿Cuánto es lo máximo que has hecho fila para un trámite?'],
+      ['¿Qué haces cuando se corta la luz?', '¿Qué haces un domingo de lluvia?'],
+      ['¿Qué app usas más en el celular?', '¿Qué app borrarías para siempre de tu celular?'],
+      ['¿Cuánto pagarías como máximo por un arriendo?', '¿Cuánto sueldo necesitas para vivir tranquilo?'],
+      ['¿Qué compras siempre en la feria?', '¿Qué compras siempre en el almacén de la esquina?'],
+      ['¿Qué excusa usas cuando llegas tarde?', '¿Qué excusa usas para no ir a un carrete?'],
+      ['¿A qué hora almuerzas normalmente?', '¿A qué hora tomas once?'],
+      ['¿Qué es lo primero que haces al despertar?', '¿Qué es lo último que haces antes de dormir?'],
+      ['¿Cuántos días aguantarías sin celular?', '¿Cuántos días de vacaciones necesitas al año?'],
+      ['¿Qué haces cuando empieza un temblor fuerte?', '¿Qué haces cuando suena una alarma de auto a las 3 de la mañana?'],
+      ['¿En qué gastas el aguinaldo?', '¿Qué es lo primero que comprarías si te ganas la lotería?'],
+      ['¿Qué es lo que más te carga del taco?', '¿Qué es lo que más te carga del metro en hora punta?']
+    ]},
+    lugares: { nombre: 'Chile y sus lugares', pares: [
+      ['¿A qué playa de Chile irías este verano?', '¿En qué ciudad de Chile vivirías si no fuera la tuya?'],
+      ['¿Qué lugar de Chile le mostrarías a un turista?', '¿Qué lugar de Chile todavía no conoces y quieres conocer?'],
+      ['¿Cuál es la región más linda de Chile?', '¿En qué región de Chile hace el peor clima?'],
+      ['¿Dónde pasarías el 18 de septiembre?', '¿Dónde pasarías el Año Nuevo?'],
+      ['¿Cuántas horas en bus aguantas sin reclamar?', '¿Cuántas horas puedes manejar sin parar?'],
+      ['¿Qué ciudad de Chile tiene la mejor comida?', '¿Qué ciudad de Chile tiene el mejor carrete?'],
+      ['¿Qué país elegirías para irte a vivir?', '¿Qué país elegirías para una semana de vacaciones?'],
+      ['¿Qué animal chileno te representa?', '¿Qué animal te da más miedo?'],
+      ['¿En qué mes del año está más lindo Chile?', '¿En qué mes del año andas más corto de plata?'],
+      ['¿Cuántas regiones de Chile conoces?', '¿Cuántos países has visitado?'],
+      ['¿Dónde harías un asado con vista?', '¿Dónde te irías a acampar un fin de semana largo?']
+    ]},
+    recuerdos: { nombre: 'Recuerdos y cultura pop', pares: [
+      ['¿Qué canción no puede faltar en un carrete?', '¿Qué canción cantas siempre en el karaoke?'],
+      ['¿Qué canción te recuerda al 18?', '¿Qué canción te recuerda a tu infancia?'],
+      ['¿Qué programa de tele veías cuando chico?', '¿Qué programa de tele ve tu familia a la hora de once?'],
+      ['¿A qué jugabas en los recreos?', '¿Qué deporte practicarías si tuvieras tiempo?'],
+      ['¿Quién es el mejor futbolista chileno de la historia?', '¿A qué chileno famoso invitarías a un asado?'],
+      ['¿A qué artista chileno verías en vivo?', '¿Qué artista debería ganarse la Gaviota en Viña?'],
+      ['¿Qué apodo te decían en el colegio?', '¿Qué apodo le pondrías a tu mejor amigo?'],
+      ['¿Qué golosina comprabas en el kiosco del colegio?', '¿Qué comes a escondidas cuando estás a dieta?'],
+      ['¿A qué edad fuiste a tu primer carrete?', '¿A qué edad aprendiste a andar en bicicleta?'],
+      ['¿Qué chilenismo usas todo el día?', '¿Qué chilenismo le enseñarías primero a un extranjero?'],
+      ['¿Qué película has visto más veces?', '¿Qué película te hizo llorar?'],
+      ['¿Qué teleserie chilena recuerdas con cariño?', '¿Qué serie le recomendarías a tu abuela?']
+    ]},
+    grupo: { nombre: 'Sobre este grupo', pares: [
+      ['¿Quién de este grupo sobreviviría más tiempo en una isla desierta?', '¿Quién de este grupo se perdería primero subiendo un cerro?'],
+      ['¿Quién de este grupo llega siempre tarde?', '¿Quién de este grupo es el más ordenado?'],
+      ['¿Quién de este grupo sería mejor presidente?', '¿Quién de este grupo sería el mejor animador de matinal?'],
+      ['¿Quién de este grupo es el mejor parrillero?', '¿Quién de este grupo cocina peor?'],
+      ['¿Quién de este grupo se gastaría el sueldo completo en un fin de semana?', '¿Quién de este grupo es el más apretado con la plata?'],
+      ['¿Quién de este grupo contesta más lento los WhatsApp?', '¿Quién de este grupo manda los audios más largos?'],
+      ['Del 1 al 10, ¿qué tan bueno eres para bailar cueca?', 'Del 1 al 10, ¿qué tan picante te gusta el pebre?'],
+      ['Del 1 al 10, ¿cuánto te gusta tu trabajo o lo que estudias?', 'Del 1 al 10, ¿qué tan puntual eres?'],
+      ['Del 1 al 10, ¿qué tan bueno eres para manejar?', 'Del 1 al 10, ¿qué tan bueno eres para cocinar?'],
+      ['¿Cuánta plata le prestarías a un amigo sin preguntar para qué?', '¿Cuánta plata es lo máximo que has perdido de una sola vez?'],
+      ['¿Qué superpoder elegirías?', '¿Qué talento inútil tienes?'],
+      ['¿Quién de este grupo se quedaría dormido en la micro y se pasaría de paradero?', '¿Quién de este grupo se haría amigo del chofer de la micro?']
+    ]}
+  };
+
+  /* ============ Banco de palabras secretas ============ */
+  var PALABRAS = {
+    comida: { nombre: 'Comida y trago', lista: ['Completo', 'Sopaipilla', 'Empanada de pino', 'Pastel de choclo', 'Cazuela', 'Mote con huesillo', 'Terremoto', 'Piscola', 'Marraqueta', 'Choripán', 'Pebre', 'Humita', 'Curanto', 'Chorrillana', 'Manjar', 'Calzones rotos', 'Anticucho', 'Porotos con riendas', 'Cola de mono', 'Pan con palta', 'Charquicán', 'Barros Luco', 'Asado', 'Pisco sour', 'Cuchuflí'] },
+    lugares: { nombre: 'Lugares de Chile', lista: ['Valparaíso', 'Torres del Paine', 'Isla de Pascua', 'Desierto de Atacama', 'Chiloé', 'La Moneda', 'Cerro San Cristóbal', 'Viña del Mar', 'Estación Central', 'Cajón del Maipo', 'Pucón', 'La Serena', 'Punta Arenas', 'Valle del Elqui', 'Cordillera de los Andes', 'La Vega', 'Persa Biobío', 'Plaza de Armas', 'Carretera Austral', 'Iquique', 'Cartagena', 'Estadio Nacional'] },
+    tradiciones: { nombre: 'Tradiciones y fiestas', lista: ['Fonda', 'Cueca', 'Rodeo', 'Volantín', 'Trompo', 'Rayuela', 'Año Nuevo en Valparaíso', 'Festival de Viña', 'Dieciocho', 'Minga', 'Emboque', 'Palo ensebado', 'Huaso', 'Chupalla', 'Aguinaldo', 'La Tirana', 'Parada Militar', 'Noche de San Juan', 'Completada', 'Bingo a beneficio', 'Pascua de los Negros', 'Vendimia'] },
+    diario: { nombre: 'Cosas del día a día', lista: ['Micro', 'Metro', 'Colectivo', 'Feria', 'Temblor', 'Once', 'Estufa a parafina', 'Almacén de la esquina', 'Taco', 'Junta de vecinos', 'Quiltro', 'Carrete', 'Caña', 'Pololo', 'Guagua', 'Polera', 'Luca', 'Paradero', 'Kiosco', 'Vendedor ambulante', 'Liceo', 'Permiso de circulación', 'Hora punta', 'Balón de gas', 'Cuenta de la luz'] },
+    cultura: { nombre: 'Cultura y personajes', lista: ['Condorito', 'La Roja', 'Gabriela Mistral', 'Pablo Neruda', 'Violeta Parra', 'Arturo Prat', 'Bernardo O’Higgins', 'Matinal', 'Teleserie', 'Cóndor', 'Copihue', 'Moai', 'Pudú', 'Huemul', 'Araucaria', 'Superclásico', 'Gaviota de Viña', 'Himno nacional', 'Payador', 'Cantante de micro'] }
+  };
+
+  var CLAVE = 'elchanta.v1';
+  var MAX_JUG = 12;
+  var TIEMPOS = [[0, 'Sin límite'], [60, '1 min'], [120, '2 min'], [180, '3 min']];
+
+  /* ============ Estado ============ */
+  var S = {
+    screen: 'setup',
+    players: [],            // [{name, score}]
+    mode: 'preguntas',      // 'preguntas' | 'palabra'
+    impostors: 1,
+    cats: { preguntas: Object.keys(PREGUNTAS), palabra: Object.keys(PALABRAS) },
+    hint: true,             // en modo palabra, el chanta ve la categoría
+    timer: 120,
+    round: 0,
+    used: { preguntas: [], palabra: [] },
+    draft: '',
+    error: '',
+    r: null
+  };
+  var app = document.getElementById('app');
+  var lastScreen = null;
+  var tick = null;
+
+  /* ============ Utilidades ============ */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function sample(n, k) {
+    var a = [], i;
+    for (i = 0; i < n; i++) a.push(i);
+    for (i = n - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a.slice(0, k);
+  }
+  function lista(nombres) {
+    if (nombres.length < 2) return nombres.join('');
+    return nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1];
+  }
+  function mmss(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function maxImpostores() {
+    var n = S.players.length;
+    return n >= 7 ? 3 : n >= 5 ? 2 : 1;
+  }
+  function guardar() {
+    try {
+      localStorage.setItem(CLAVE, JSON.stringify({
+        players: S.players, mode: S.mode, impostors: S.impostors, cats: S.cats,
+        hint: S.hint, timer: S.timer, round: S.round, used: S.used
+      }));
+    } catch (e) { /* sin almacenamiento: el juego funciona igual */ }
+  }
+  function cargar() {
+    try {
+      var d = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+      if (!d || !Array.isArray(d.players)) return;
+      S.players = d.players.filter(function (p) { return p && typeof p.name === 'string'; })
+        .slice(0, MAX_JUG).map(function (p) { return { name: p.name.slice(0, 16), score: +p.score || 0 }; });
+      if (d.mode === 'preguntas' || d.mode === 'palabra') S.mode = d.mode;
+      if (d.cats) {
+        ['preguntas', 'palabra'].forEach(function (m) {
+          var banco = m === 'preguntas' ? PREGUNTAS : PALABRAS;
+          var ok = (d.cats[m] || []).filter(function (c) { return banco[c]; });
+          if (ok.length) S.cats[m] = ok;
+        });
+      }
+      if (typeof d.hint === 'boolean') S.hint = d.hint;
+      if (TIEMPOS.some(function (t) { return t[0] === d.timer; })) S.timer = d.timer;
+      S.impostors = Math.min(Math.max(1, +d.impostors || 1), maxImpostores());
+      S.round = +d.round || 0;
+      if (d.used && Array.isArray(d.used.preguntas) && Array.isArray(d.used.palabra)) S.used = d.used;
+    } catch (e) { /* datos ilegibles: se parte de cero */ }
+  }
+
+  /* Elige un par o palabra que no haya salido todavía en las categorías activas. */
+  function elegir(mode) {
+    var banco = mode === 'preguntas' ? PREGUNTAS : PALABRAS;
+    var campo = mode === 'preguntas' ? 'pares' : 'lista';
+    var cats = S.cats[mode];
+    function todos() {
+      var out = [];
+      cats.forEach(function (c) { banco[c][campo].forEach(function (_, i) { out.push(c + ':' + i); }); });
+      return out;
+    }
+    var pool = todos().filter(function (id) { return S.used[mode].indexOf(id) < 0; });
+    if (!pool.length) {
+      S.used[mode] = S.used[mode].filter(function (id) { return cats.indexOf(id.split(':')[0]) < 0; });
+      pool = todos();
+    }
+    var id = pool[rnd(pool.length)];
+    S.used[mode].push(id);
+    var p = id.split(':');
+    return { cat: banco[p[0]].nombre, item: banco[p[0]][campo][+p[1]] };
+  }
+
+  /* ============ Lógica de ronda ============ */
+  function nuevaRonda() {
+    var n = S.players.length;
+    if (n < 3) return;
+    S.impostors = Math.min(S.impostors, maxImpostores());
+    var r = { turn: 0, shown: false, answers: {}, accused: [], guessed: null, scored: false, gained: {}, left: S.timer, draft: '' };
+    r.imp = sample(n, S.impostors);
+    var e = elegir(S.mode);
+    r.cat = e.cat;
+    if (S.mode === 'preguntas') {
+      var swap = rnd(2);
+      r.q = e.item[swap];
+      r.alt = e.item[1 - swap];
+    } else {
+      r.word = e.item;
+      var st = rnd(n);
+      r.order = [];
+      for (var i = 0; i < n; i++) r.order.push((st + i) % n);
+    }
+    S.r = r;
+    S.round++;
+    guardar();
+    ir('pass');
+  }
+  function todosPillados() {
+    return S.r.imp.every(function (i) { return S.r.accused.indexOf(i) >= 0; });
+  }
+  function puntuar() {
+    var r = S.r;
+    if (r.scored) return;
+    r.scored = true;
+    r.gained = {};
+    var todos = todosPillados();
+    S.players.forEach(function (p, i) {
+      var esChanta = r.imp.indexOf(i) >= 0, pts = 0;
+      if (todos && r.guessed === true) pts = esChanta ? 1 : 0;       // pillado, pero adivinó la palabra
+      else if (todos) pts = esChanta ? 0 : 1;                        // pillado
+      else if (esChanta && r.accused.indexOf(i) < 0) pts = 2;        // se salvó
+      if (pts) { p.score += pts; r.gained[i] = pts; }
+    });
+    guardar();
+  }
+
+  /* ============ Reloj ============ */
+  function pararReloj() { if (tick) { clearInterval(tick); tick = null; } }
+  function pintarReloj() {
+    var o = document.getElementById('reloj'), b = document.getElementById('reloj-btn');
+    if (!o || !S.r) return;
+    o.textContent = S.r.left > 0 ? mmss(S.r.left) : '¡Tiempo!';
+    o.className = S.r.left > 0 ? '' : 'fin';
+    if (b) b.textContent = tick ? 'Pausar' : (S.r.left > 0 && S.r.left < S.timer ? 'Seguir' : (S.r.left <= 0 ? 'Reiniciar' : 'Iniciar'));
+  }
+  function alternarReloj() {
+    if (tick) { pararReloj(); pintarReloj(); return; }
+    if (S.r.left <= 0) S.r.left = S.timer;
+    tick = setInterval(function () {
+      S.r.left--;
+      if (S.r.left <= 0) {
+        S.r.left = 0; pararReloj();
+        try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* sin vibración */ }
+      }
+      pintarReloj();
+    }, 1000);
+    pintarReloj();
+  }
+
+  /* ============ Vistas ============ */
+  function letrero(etapa) {
+    var paradas = S.mode === 'preguntas'
+      ? ['Jugadores', 'Reparto', 'Respuestas', 'Votación', 'El chanta']
+      : ['Jugadores', 'Reparto', 'Pistas', 'Votación', 'El chanta'];
+    var colores = ['--amarillo', '--celeste', '--verde', '--fucsia', '--amarillo'];
+    var num = S.screen === 'setup' ? S.round + 1 : S.round;
+    var li = paradas.map(function (p, i) {
+      var cls = i < etapa ? 'hecha' : i === etapa ? 'aqui' : '';
+      return '<li class="' + cls + '"' + (i === etapa ? ' aria-current="step" style="--c:var(' + colores[i] + ')"' : '') + '>' + p + '</li>';
+    }).join('');
+    return '<nav class="letrero" aria-label="Etapas de la ronda">' +
+      '<div class="letrero__num"><span>Ronda</span><b>' + ('0' + num).slice(-2) + '</b></div>' +
+      '<ol class="letrero__paradas">' + li + '</ol></nav>';
+  }
+
+  function tablaPuntajes(conGanados) {
+    var r = S.r, orden = S.players.map(function (p, i) { return i; })
+      .sort(function (a, b) { return S.players[b].score - S.players[a].score; });
+    var top = S.players[orden[0]].score;
+    var filas = orden.map(function (i) {
+      var p = S.players[i];
+      var g = conGanados && r && r.gained[i] ? '<span class="mas">+' + r.gained[i] + '</span>' : '';
+      var chanta = conGanados && r && r.scored && r.imp.indexOf(i) >= 0;
+      return '<tr class="' + (top > 0 && p.score === top ? 'lider' : '') + '"><td class="' + (chanta ? 'es-chanta' : '') + '">' +
+        esc(p.name) + (chanta ? ' (chanta)' : '') + '</td><td>' + g + p.score + '</td></tr>';
+    }).join('');
+    return '<table class="puntajes"><thead><tr><th scope="col">Jugador</th><th scope="col">Puntos</th></tr></thead><tbody>' + filas + '</tbody></table>';
+  }
+
+  var V = {};
+
+  V.setup = function () {
+    var n = S.players.length, falta = Math.max(0, 3 - n), maxImp = maxImpostores();
+    var banco = S.mode === 'preguntas' ? PREGUNTAS : PALABRAS, sel = S.cats[S.mode];
+    var hayPuntos = S.players.some(function (p) { return p.score > 0; });
+
+    var jug = S.players.map(function (p, i) {
+      return '<li class="jugador"><span>' + esc(p.name) + '</span><button type="button" data-a="quitar" data-i="' + i +
+        '" aria-label="Quitar a ' + esc(p.name) + '">×</button></li>';
+    }).join('');
+
+    var chips = Object.keys(banco).map(function (c) {
+      var on = sel.indexOf(c) >= 0;
+      return '<button type="button" class="chip" data-a="cat" data-c="' + c + '" aria-pressed="' + on + '">' + banco[c].nombre + '</button>';
+    }).join('');
+
+    var segImp = [1, 2, 3].map(function (k) {
+      return '<button type="button" data-a="imp" data-k="' + k + '" aria-pressed="' + (S.impostors === k) + '"' +
+        (k > maxImp ? ' disabled' : '') + '>' + k + '</button>';
+    }).join('');
+    var segT = TIEMPOS.map(function (t) {
+      return '<button type="button" data-a="tiempo" data-k="' + t[0] + '" aria-pressed="' + (S.timer === t[0]) + '">' + t[1] + '</button>';
+    }).join('');
+
+    return '' +
+      '<header class="portada">' +
+        '<h1 class="marca"><small>El</small>Chanta</h1>' +
+        '<p class="bajada">El juego del impostor, a la chilena. <b>Un solo teléfono</b>, de 3 a 12 jugadores, y a cachar quién está chamullando.</p>' +
+      '</header>' +
+      letrero(0) +
+
+      '<section class="bloque" aria-labelledby="t-jug">' +
+        '<h2 class="rotulo" id="t-jug">Jugadores · ' + n + ' de ' + MAX_JUG + '</h2>' +
+        '<form class="fila" data-f="agregar" autocomplete="off">' +
+          '<input class="campo" id="nombre" name="nombre" type="text" maxlength="16" placeholder="Escribe un nombre" aria-label="Nombre del jugador" value="' + esc(S.draft) + '"' + (n >= MAX_JUG ? ' disabled' : '') + '>' +
+          '<button class="btn" type="submit"' + (n >= MAX_JUG ? ' disabled' : '') + '>Agregar</button>' +
+        '</form>' +
+        (S.error ? '<p class="aviso" role="alert">' + esc(S.error) + '</p>' : '') +
+        (n ? '<ul class="jugadores">' + jug + '</ul>'
+           : '<p class="nota">Anota a todos los que van a jugar, en el orden en que están sentados.</p>') +
+      '</section>' +
+
+      '<section class="bloque" aria-labelledby="t-modo">' +
+        '<h2 class="rotulo" id="t-modo">Modo de juego</h2>' +
+        '<div class="modos">' +
+          '<button type="button" class="modo" data-a="modo" data-m="preguntas" aria-pressed="' + (S.mode === 'preguntas') + '">' +
+            '<b>Preguntas</b><span>Todos responden la misma pregunta. El chanta recibe otra parecida y no lo sabe.</span></button>' +
+          '<button type="button" class="modo" data-a="modo" data-m="palabra" aria-pressed="' + (S.mode === 'palabra') + '">' +
+            '<b>Palabra secreta</b><span>Todos ven la palabra menos el chanta. Cada uno da una pista.</span></button>' +
+        '</div>' +
+      '</section>' +
+
+      '<section class="bloque" aria-labelledby="t-cat">' +
+        '<h2 class="rotulo" id="t-cat">Temas</h2>' +
+        '<div class="chips">' + chips + '</div>' +
+      '</section>' +
+
+      '<section class="placa" aria-label="Ajustes de la ronda">' +
+        '<div class="ajuste"><span>Chantas por ronda</span><div class="seg" role="group" aria-label="Chantas por ronda">' + segImp + '</div></div>' +
+        (maxImp < 3 ? '<p class="nota">Con 5 jugadores se pueden 2 chantas; con 7, hasta 3.</p>' : '') +
+        '<div class="ajuste"><span>Tiempo para discutir</span><div class="seg" role="group" aria-label="Tiempo para discutir">' + segT + '</div></div>' +
+        (S.mode === 'palabra'
+          ? '<div class="ajuste"><span>El chanta ve el tema</span><div class="seg" role="group" aria-label="El chanta ve el tema">' +
+              '<button type="button" data-a="pista" data-k="1" aria-pressed="' + S.hint + '">Sí</button>' +
+              '<button type="button" data-a="pista" data-k="0" aria-pressed="' + !S.hint + '">No</button></div></div>'
+          : '') +
+      '</section>' +
+
+      '<div class="bloque">' +
+        '<button type="button" class="btn btn--grande" data-a="partir"' + (falta ? ' disabled' : '') + '>Partir la ronda</button>' +
+        (falta ? '<p class="nota">' + (falta === 1 ? 'Falta 1 jugador' : 'Faltan ' + falta + ' jugadores') + ' para partir. El mínimo es 3.</p>' : '') +
+      '</div>' +
+
+      (hayPuntos
+        ? '<section class="placa" aria-labelledby="t-pts"><h2 class="rotulo" id="t-pts">Puntajes hasta ahora</h2>' + tablaPuntajes(false) +
+          '<button type="button" class="btn btn--ancho" data-a="reiniciar">Dejar los puntajes en cero</button></section>'
+        : '') +
+
+      '<details class="reglas"><summary>Cómo se juega</summary><ol>' +
+        '<li><b>Reparto.</b> El teléfono pasa de mano en mano. Cada uno ve su pregunta (o la palabra) sin que nadie más mire.</li>' +
+        '<li><b>Modo Preguntas.</b> Cada uno escribe su respuesta. Después aparece la pregunta real con todas las respuestas: la del chanta no va a calzar, y ahí tiene que chamullar una explicación.</li>' +
+        '<li><b>Modo Palabra secreta.</b> Por turnos, cada uno dice una sola palabra relacionada. Ni tan obvia que el chanta la adivine, ni tan rara que sospechen de ti.</li>' +
+        '<li><b>Votación.</b> Discuten, votan a mano alzada y marcan al más votado.</li>' +
+        '<li><b>Puntos.</b> Si pillan al chanta, 1 punto para cada uno de los demás. Si se salva, 2 puntos para el chanta. En Palabra secreta, el chanta pillado gana 1 punto si adivina la palabra.</li>' +
+      '</ol></details>';
+  };
+
+  V.pass = function () {
+    var r = S.r, p = S.players[r.turn], n = S.players.length, esChanta = r.imp.indexOf(r.turn) >= 0;
+    var cab = letrero(1);
+
+    if (!r.shown) {
+      return cab +
+        '<section class="pase">' +
+          '<p class="rotulo">Jugador ' + (r.turn + 1) + ' de ' + n + ' · pásale el teléfono a</p>' +
+          '<h1 class="nombre-gigante">' + esc(p.name) + '</h1>' +
+          '<p class="nota">Que nadie más mire la pantalla.</p>' +
+        '</section>' +
+        '<button type="button" class="btn btn--grande" data-a="mostrar">Soy ' + esc(p.name) + ', mostrar</button>';
+    }
+
+    if (S.mode === 'preguntas') {
+      return cab +
+        '<p class="rotulo">' + esc(p.name) + ', tu pregunta</p>' +
+        '<div class="secreto"><p class="secreto__texto">' + esc(esChanta ? r.alt : r.q) + '</p></div>' +
+        '<form class="bloque" data-f="responder" autocomplete="off">' +
+          '<label class="rotulo" for="respuesta">Tu respuesta</label>' +
+          '<textarea class="campo" id="respuesta" name="respuesta" maxlength="80" placeholder="Corta y sin explicar nada" required>' + esc(r.draft) + '</textarea>' +
+          '<button type="submit" class="btn btn--grande">Guardar y esconder</button>' +
+          '<p class="nota">Responde en pocas palabras. Las explicaciones vienen después, en voz alta.</p>' +
+        '</form>';
+    }
+
+    var cuerpo = esChanta
+      ? '<div class="secreto secreto--chanta"><p class="rotulo">' + esc(p.name) + ', te tocó</p>' +
+          '<p class="secreto__palabra">Eres el chanta</p>' +
+          (S.hint ? '<p class="secreto__texto">Tema: ' + esc(r.cat) + '</p>' : '') +
+          '<p class="nota">No conoces la palabra. Escucha las pistas, di algo que calce y pon cara de que sabes.</p></div>'
+      : '<div class="secreto"><p class="rotulo">' + esc(p.name) + ', la palabra es</p>' +
+          '<p class="secreto__palabra">' + esc(r.word) + '</p>' +
+          '<p class="nota">Tema: ' + esc(r.cat) + '. Piensa una pista que no la regale.</p></div>';
+    return cab + cuerpo + '<button type="button" class="btn btn--grande" data-a="esconder">Listo, esconder</button>';
+  };
+
+  function bloqueReloj() {
+    if (!S.timer) return '';
+    return '<div class="placa"><div class="reloj"><output id="reloj" aria-live="off">' + mmss(S.r.left) + '</output>' +
+      '<button type="button" class="btn" id="reloj-btn" data-a="reloj">Iniciar</button></div></div>';
+  }
+
+  V.board = function () {
+    var r = S.r, k = r.imp.length;
+    if (S.mode === 'preguntas') {
+      var filas = S.players.map(function (p, i) {
+        return '<li><span class="quien">' + esc(p.name) + '</span><span class="que">' + esc(r.answers[i] || '—') + '</span></li>';
+      }).join('');
+      return letrero(2) +
+        '<section class="bloque"><p class="rotulo">La pregunta era</p>' +
+          '<div class="secreto"><p class="secreto__texto">' + esc(r.q) + '</p></div></section>' +
+        '<section class="placa" aria-label="Respuestas"><ul class="respuestas">' + filas + '</ul></section>' +
+        '<p class="nota"><b>' + (k === 1 ? 'Uno de ustedes respondió otra pregunta.' : k + ' de ustedes respondieron otra pregunta.') +
+          '</b> Que cada uno explique su respuesta en voz alta. Si te tocó la pregunta distinta, ya lo sabes: chamulla.</p>' +
+        bloqueReloj() +
+        '<button type="button" class="btn btn--grande" data-a="votar">Ir a la votación</button>';
+    }
+    var orden = r.order.map(function (i) { return '<li>' + esc(S.players[i].name) + '</li>'; }).join('');
+    return letrero(2) +
+      '<section class="bloque"><h1 class="titulo c-verde">Ronda de pistas</h1>' +
+        '<p>Parte <b class="c-amarillo">' + esc(S.players[r.order[0]].name) + '</b> y siguen en este orden. Cada uno dice <b>una sola palabra</b> relacionada con la palabra secreta, sin repetir las que ya salieron.</p></section>' +
+      '<ol class="orden">' + orden + '</ol>' +
+      '<p class="nota">Den una o dos vueltas y después discutan quién sonó raro. ' + (k === 1 ? 'Hay 1 chanta.' : 'Hay ' + k + ' chantas.') + '</p>' +
+      bloqueReloj() +
+      '<button type="button" class="btn btn--grande" data-a="votar">Ir a la votación</button>';
+  };
+
+  V.vote = function () {
+    var r = S.r, k = r.imp.length;
+    var botones = S.players.map(function (p, i) {
+      return '<button type="button" class="voto" data-a="acusar" data-i="' + i + '" aria-pressed="' + (r.accused.indexOf(i) >= 0) + '">' + esc(p.name) + '</button>';
+    }).join('');
+    return letrero(3) +
+      '<section class="bloque"><h1 class="titulo c-fucsia">' + (k === 1 ? '¿Quién es el chanta?' : '¿Quiénes son los chantas?') + '</h1>' +
+        '<p>A la cuenta de tres, todos apuntan. ' + (k === 1 ? 'Marquen aquí al más votado.' : 'Marquen aquí a los ' + k + ' más votados.') + '</p></section>' +
+      '<div class="votos" role="group" aria-label="Acusados">' + botones + '</div>' +
+      '<button type="button" class="btn btn--grande" data-a="destapar"' + (r.accused.length === k ? '' : ' disabled') + '>Destapar ' + (k === 1 ? 'al chanta' : 'a los chantas') + '</button>' +
+      '<button type="button" class="btn btn--texto" data-a="volver-tablero">Volver a ' + (S.mode === 'preguntas' ? 'las respuestas' : 'las pistas') + '</button>';
+  };
+
+  V.result = function () {
+    var r = S.r, k = r.imp.length;
+    var nombres = r.imp.map(function (i) { return S.players[i].name; });
+    var pillados = r.imp.filter(function (i) { return r.accused.indexOf(i) >= 0; });
+    var salvados = r.imp.filter(function (i) { return r.accused.indexOf(i) < 0; });
+    var todos = pillados.length === k;
+    var inocentes = r.accused.filter(function (i) { return r.imp.indexOf(i) < 0; }).map(function (i) { return S.players[i].name; });
+
+    var sello, detalle;
+    if (todos) {
+      sello = '<span class="sello c-verde">' + (k === 1 ? '¡Lo pillaron!' : '¡Los pillaron!') + '</span>';
+      detalle = 'Buen ojo. ' + (k === 1 ? 'El chamullo no le alcanzó.' : 'El chamullo no les alcanzó.');
+    } else if (!pillados.length) {
+      sello = '<span class="sello c-rojo">' + (k === 1 ? '¡Se salvó!' : '¡Se salvaron!') + '</span>';
+      detalle = 'Acusaron a ' + esc(lista(inocentes)) + ', que no tenía nada que ver.';
+    } else {
+      sello = '<span class="sello c-amarillo">A medias</span>';
+      var nomPill = pillados.map(function (i) { return S.players[i].name; });
+      var nomSalv = salvados.map(function (i) { return S.players[i].name; });
+      detalle = 'Pillaron a ' + esc(lista(nomPill)) + ', pero ' + esc(lista(nomSalv)) + (nomSalv.length === 1 ? ' se salvó.' : ' se salvaron.');
+    }
+
+    var out = letrero(4) +
+      '<section class="veredicto">' +
+        '<p class="rotulo">' + (k === 1 ? 'El chanta era' : 'Los chantas eran') + '</p>' +
+        '<h1 class="nombre-gigante">' + esc(lista(nombres)) + '</h1>' + sello +
+        '<p>' + detalle + '</p>' +
+      '</section>';
+
+    if (S.mode === 'preguntas') {
+      out += '<section class="placa"><p class="rotulo">La pregunta de todos</p><p><b>' + esc(r.q) + '</b></p>' +
+        '<p class="rotulo c-fucsia">La pregunta ' + (k === 1 ? 'del chanta' : 'de los chantas') + '</p><p><b>' + esc(r.alt) + '</b></p></section>';
+    } else if (todos && r.guessed === null) {
+      out += '<section class="placa"><p class="rotulo c-amarillo">Última oportunidad</p>' +
+        '<p>' + esc(lista(nombres)) + (k === 1 ? ' tiene' : ' tienen') + ' un intento para decir la palabra secreta en voz alta. Después revisen aquí si la adivinó.</p>' +
+        '<div class="fila"><button type="button" class="btn btn--ancho" data-a="adivino" data-k="1">La adivinó</button>' +
+        '<button type="button" class="btn btn--ancho" data-a="adivino" data-k="0">No la adivinó</button></div></section>';
+      return out;
+    } else {
+      out += '<section class="placa"><p class="rotulo">La palabra secreta era</p><p class="secreto__palabra">' + esc(r.word) + '</p>' +
+        (r.guessed === true ? '<p class="c-amarillo"><b>Y la adivinó: se lleva 1 punto.</b></p>' : '') + '</section>';
+    }
+
+    out += '<section class="placa" aria-labelledby="t-res"><h2 class="rotulo" id="t-res">Puntajes</h2>' + tablaPuntajes(true) + '</section>' +
+      '<button type="button" class="btn btn--grande" data-a="otra">Otra ronda</button>' +
+      '<button type="button" class="btn btn--ancho" data-a="inicio">Cambiar jugadores o modo</button>';
+    return out;
+  };
+
+  /* ============ Render y navegación ============ */
+  function render() {
+    app.innerHTML = V[S.screen]();
+    if (S.screen !== lastScreen) {
+      lastScreen = S.screen;
+      try { window.scrollTo(0, 0); } catch (e) { /* sin scroll */ }
+    }
+    if (S.screen === 'board') pintarReloj();
+  }
+  function ir(screen) {
+    if (screen !== 'board') pararReloj();
+    S.screen = screen;
+    render();
+  }
+  function enfocar(id) { var el = document.getElementById(id); if (el) el.focus(); }
+
+  /* ============ Acciones ============ */
+  var A = {
+    quitar: function (d) { S.players.splice(+d.i, 1); S.impostors = Math.min(S.impostors, maxImpostores()); S.error = ''; guardar(); render(); },
+    modo: function (d) { S.mode = d.m; guardar(); render(); },
+    cat: function (d) {
+      var sel = S.cats[S.mode], i = sel.indexOf(d.c);
+      if (i >= 0) { if (sel.length === 1) return; sel.splice(i, 1); } else sel.push(d.c);
+      guardar(); render();
+    },
+    imp: function (d) { S.impostors = +d.k; guardar(); render(); },
+    tiempo: function (d) { S.timer = +d.k; guardar(); render(); },
+    pista: function (d) { S.hint = d.k === '1'; guardar(); render(); },
+    reiniciar: function () { S.players.forEach(function (p) { p.score = 0; }); S.round = 0; guardar(); render(); },
+    partir: nuevaRonda,
+    mostrar: function () { S.r.shown = true; S.r.draft = ''; render(); enfocar('respuesta'); },
+    esconder: function () { siguienteJugador(); },
+    reloj: alternarReloj,
+    votar: function () { ir('vote'); },
+    'volver-tablero': function () { ir('board'); },
+    acusar: function (d) {
+      var r = S.r, i = +d.i, k = r.imp.length, pos = r.accused.indexOf(i);
+      if (pos >= 0) r.accused.splice(pos, 1);
+      else { if (r.accused.length >= k) r.accused.shift(); r.accused.push(i); }
+      render();
+    },
+    destapar: function () {
+      if (S.r.accused.length !== S.r.imp.length) return;
+      if (!(S.mode === 'palabra' && todosPillados())) puntuar();
+      ir('result');
+    },
+    adivino: function (d) { S.r.guessed = d.k === '1'; puntuar(); render(); },
+    otra: nuevaRonda,
+    inicio: function () { S.r = null; S.error = ''; ir('setup'); }
+  };
+
+  function siguienteJugador() {
+    var r = S.r;
+    r.shown = false; r.draft = '';
+    r.turn++;
+    if (r.turn >= S.players.length) { r.turn = 0; ir('board'); }
+    else { lastScreen = null; render(); }
+  }
+
+  function agregarJugador() {
+    var nombre = S.draft.replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (!nombre) { S.error = 'Escribe un nombre antes de agregar.'; }
+    else if (S.players.length >= MAX_JUG) { S.error = 'El máximo es ' + MAX_JUG + ' jugadores.'; }
+    else if (S.players.some(function (p) { return p.name.toLowerCase() === nombre.toLowerCase(); })) {
+      S.error = 'Ya hay alguien anotado como ' + nombre + '. Usa un apodo.';
+    } else {
+      S.players.push({ name: nombre, score: 0 });
+      S.draft = ''; S.error = '';
+      guardar();
+    }
+    render();
+    enfocar('nombre');
+  }
+
+  function guardarRespuesta() {
+    var r = S.r, txt = r.draft.replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!txt) { enfocar('respuesta'); return; }
+    r.answers[r.turn] = txt;
+    siguienteJugador();
+  }
+
+  app.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]');
+    if (!b || b.disabled || !A[b.dataset.a]) return;
+    A[b.dataset.a](b.dataset);
+  });
+  app.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target.getAttribute('data-f');
+    if (f === 'agregar') agregarJugador();
+    else if (f === 'responder') guardarRespuesta();
+  });
+  app.addEventListener('input', function (e) {
+    if (e.target.id === 'nombre') S.draft = e.target.value;
+    else if (e.target.id === 'respuesta' && S.r) S.r.draft = e.target.value;
+  });
+  app.addEventListener('keydown', function (e) {
+    // Enter en la respuesta guarda; Shift+Enter no hace falta en respuestas cortas.
+    if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'respuesta') { e.preventDefault(); guardarRespuesta(); }
+  });
+
+  /* ============ Arranque ============ */
+  function partirApp(data) {
+    if (data && data.S && Array.isArray(data.S.players)) {
+      try { Object.keys(S).forEach(function (k) { if (k in data.S) S[k] = data.S[k]; }); } catch (e) { cargar(); }
+      if (!V[S.screen] || (S.screen !== 'setup' && !S.r)) { S.screen = 'setup'; S.r = null; }
+    } else {
+      cargar();
+    }
+    render();
+  }
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) { try { hot.snapshot(function () { return { S: JSON.parse(JSON.stringify(S)) }; }); } catch (e) { /* sin visor */ } }
+  if (hot && hot.ready) hot.ready(partirApp); else partirApp((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
