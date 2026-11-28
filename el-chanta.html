@@ -323,7 +323,7 @@ details.reglas ol b{color:var(--amarillo)}
   /* ============ Estado ============ */
   var S = {
     screen: 'setup',
-    players: [],            // [{name, score}]
+    players: ['Jenifer', 'Danko', 'Alexis', 'Kathy'].map(function (n) { return { name: n, score: 0 }; }), // grupo por defecto
     mode: 'preguntas',      // 'preguntas' | 'palabra'
     impostors: 1,
     cats: { preguntas: Object.keys(PREGUNTAS), palabra: Object.keys(PALABRAS) },
@@ -373,8 +373,9 @@ details.reglas ol b{color:var(--amarillo)}
     try {
       var d = JSON.parse(localStorage.getItem(CLAVE) || 'null');
       if (!d || !Array.isArray(d.players)) return;
-      S.players = d.players.filter(function (p) { return p && typeof p.name === 'string'; })
+      var guardados = d.players.filter(function (p) { return p && typeof p.name === 'string'; })
         .slice(0, MAX_JUG).map(function (p) { return { name: p.name.slice(0, 16), score: +p.score || 0 }; });
+      if (guardados.length) S.players = guardados;   // si no hay nadie guardado, queda el grupo por defecto
       if (d.mode === 'preguntas' || d.mode === 'palabra') S.mode = d.mode;
       if (d.cats) {
         ['preguntas', 'palabra'].forEach(function (m) {
